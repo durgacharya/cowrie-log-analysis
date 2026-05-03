@@ -1,13 +1,39 @@
+#!/bin/bash
+
+LOGDIR="$HOME/Documents/LinkendPractic/log"
+
+echo "=== Top Attacker IPs ==="
 cat "$LOGDIR"/cowrie.json.* | python3 -c '
-import sys, json, signal
-signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-patterns = ["ifconfig", "uname", "whoami", "id", "netstat", "ps", "free"]
+import sys, json
+from collections import Counter
+ips = Counter()
+for line in sys.stdin:
+    try:
+        e = json.loads(line)
+        ip = e.get("src_ip")
+        if ip:
+            ips[ip] += 1
+    except:
+        pass
+for ip, count in ips.most_common(10):
+    print(count, ip)
+'
+
+echo ""
+echo "=== Suspicious Activity Summary ==="
+cat "$LOGDIR"/cowrie.json.* | python3 -c '
+import sys, json
+from collections import Counter
+patterns = ["wget", "curl", "chmod", "/tmp", "rm -rf", "iptables"]
+counts = Counter()
 for line in sys.stdin:
     try:
         e = json.loads(line)
         cmd = e.get("input", "")
         if any(p in cmd for p in patterns):
-            print(e.get("timestamp",""), e.get("src_ip",""), cmd)
-    except Exception:
+            counts[cmd] += 1
+    except:
         pass
-
+for cmd, count in counts.most_common(10):
+    print(count, cmd)
+'

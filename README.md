@@ -1,23 +1,41 @@
-# Cowrie Log Analysis (Bash + Python)
+cat > analyze.sh << 'EOF'
+#!/bin/bash
 
-This project analyzes Cowrie honeypot logs to identify attacker behavior patterns.
+LOGDIR="$HOME/Desktop/log"
 
-## Features
-- Top attacker IP detection
-- Recon command detection (uname, ifconfig, ps)
-- Suspicious activity detection (wget, chmod, rm -rf, /tmp)
+echo "=== Top Attacker IPs ==="
+cat "$LOGDIR"/cowrie.json.* | python3 -c '
+import sys, json
+from collections import Counter
+ips = Counter()
+for line in sys.stdin:
+    try:
+        e = json.loads(line)
+        ip = e.get("src_ip")
+        if ip:
+            ips[ip] += 1
+    except:
+        pass
+for ip, count in ips.most_common(10):
+    print(count, ip)
+'
 
-## Attack Lifecycle Observed
-Recon → Stage → Download → Execute → Cleanup
-
-## Example Findings
-- High-volume attacker IPs (200k+ events)
-- Repeated payload downloads (gtop.sh)
-- Execution from /tmp directories
-- Anti-forensics cleanup using rm -rf
-
-## How to Run
-
-```bash
-chmod +x analyze.sh
-./analyze.sh
+echo ""
+echo "=== Suspicious Activity Summary ==="
+cat "$LOGDIR"/cowrie.json.* | python3 -c '
+import sys, json
+from collections import Counter
+patterns = ["wget", "curl", "chmod", "/tmp", "rm -rf", "iptables"]
+counts = Counter()
+for line in sys.stdin:
+    try:
+        e = json.loads(line)
+        cmd = e.get("input", "")
+        if any(p in cmd for p in patterns):
+            counts[cmd] += 1
+    except:
+        pass
+for cmd, count in counts.most_common(10):
+    print(count, cmd)
+'
+EOF

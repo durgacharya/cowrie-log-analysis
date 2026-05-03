@@ -1,6 +1,11 @@
 #!/bin/bash
 
-LOGDIR="$HOME/Documents/LinkendPractic/log"
+if [ -z "$1" ]; then
+echo "usage: ./analyze.sh <log_directory>"
+exit 1
+fi
+
+LOGDIR="$1"
 
 echo "=== Top Attacker IPs ==="
 cat "$LOGDIR"/cowrie.json.* | python3 -c '
